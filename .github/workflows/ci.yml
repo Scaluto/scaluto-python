@@ -11,7 +11,10 @@ permissions:
 jobs:
   test:
     name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
+    # ubuntu-latest has moved past the last Ubuntu release that ships a
+    # Python 3.9 x64 build; pin to 22.04 so the 3.9 floor in pyproject.toml
+    # stays testable until that version is dropped.
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
