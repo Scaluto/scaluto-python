@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package with dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Check formatting (ruff format)
+        run: ruff format --check src tests scripts examples
+
+      - name: Lint (ruff check)
+        run: ruff check src tests scripts examples
+
+      - name: Typecheck (mypy)
+        # mypy itself only runs under Python >=3.10 (see pyproject.toml); the
+        # package's own runtime support for 3.9 is still exercised by the
+        # test/build steps on every matrix entry.
+        if: ${{ matrix.python-version != '3.9' }}
+        run: mypy
+
+      - name: Test with coverage
+        run: pytest --cov=scaluto --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python-version }}
+          path: coverage.xml
+          if-no-files-found: ignore
+
+      - name: Check the vendored OpenAPI spec is still well-formed
+        run: python -c "import json; json.load(open('openapi/openapi.json'))"
+
+      - name: Build sdist and wheel
+        run: |
+          pip install build
+          python -m build

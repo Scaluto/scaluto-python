@@ -1,0 +1,127 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "scaluto"
+version = "0.1.0"
+description = "Official Python SDK for the Scaluto API — render images from templates, manage templates and assets, run workflows and bulk jobs, and subscribe to webhooks."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "Scaluto", email = "support@scaluto.com" }]
+maintainers = [{ name = "Scaluto", email = "support@scaluto.com" }]
+keywords = ["scaluto", "image-generation", "image-rendering", "templates", "api", "sdk"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Typing :: Typed",
+]
+# Zero runtime dependencies by design — see CONTRIBUTING.md ("Why no HTTP
+# dependency") for the rationale. The transport is built on urllib.request
+# from the standard library.
+dependencies = []
+
+[project.urls]
+Homepage = "https://scaluto.com/docs"
+Documentation = "https://scaluto.com/docs"
+Repository = "https://github.com/Scaluto/scaluto-python"
+Changelog = "https://github.com/Scaluto/scaluto-python/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Scaluto/scaluto-python/issues"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=7.4",
+  "pytest-cov>=4.1",
+  "ruff>=0.5",
+  "mypy>=1.10",
+  "build>=1.2",
+]
+
+[tool.hatch.version]
+path = "src/scaluto/_version.py"
+pattern = "^__version__ = \"(?P<version>[^\"]+)\"$"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scaluto"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/examples",
+  "/openapi",
+  "/scripts",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/CONTRIBUTING.md",
+  "/LICENSE",
+]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+src = ["src", "tests", "scripts", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "A", "SIM", "N"]
+ignore = [
+  # A002/A003: this SDK deliberately uses `id`, `format`, `type` etc. as
+  # parameter/field names to match the API's own vocabulary (every other
+  # Python SDK for a REST API does the same; shadowing the builtin *name*
+  # locally is harmless and far more readable than `id_`/`format_`).
+  "A002",
+  "A003",
+  # UP006/UP007/UP045: this package supports Python 3.9, and
+  # `scaluto.types.generated`/`_base.py` introspect annotations at *runtime*
+  # via `typing.get_type_hints()` to deserialize API responses — `X | None`
+  # and bare `list[X]`/`dict[K, V]` generics in an annotation are only
+  # evaluable there on 3.10+. `typing.Optional`/`List`/`Dict` are used
+  # consistently everywhere (not just in the generated module) so the whole
+  # codebase reads one way.
+  "UP006",
+  "UP007",
+  "UP035",
+  "UP045",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/generate_types.py" = ["N802", "N806"]
+"src/scaluto/types/generated.py" = ["A003", "N815", "E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+# The installed mypy no longer supports *checking as* 3.9 (it requires 3.10+
+# as a checking target), even though this package's own `requires-python` is
+# ">=3.9" at runtime. There is no 3.10-only syntax actually used at runtime
+# here (see the ruff UP006/UP007/UP035/UP045 ignores above for why), so
+# checking against 3.10 semantics does not hide anything 3.9 users would hit.
+python_version = "3.10"
+packages = ["scaluto"]
+mypy_path = "src"
+strict = true
+warn_unused_ignores = true
+exclude = ["^tests/", "^examples/", "^scripts/"]
+
+[[tool.mypy.overrides]]
+module = "scaluto.types.generated"
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["scaluto"]

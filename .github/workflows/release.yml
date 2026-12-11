@@ -1,0 +1,62 @@
+name: Release
+
+# Deliberately NOT triggered on push or merge to any branch: publishing to
+# PyPI must always be an explicit maintainer action, never a side effect of
+# merging a pull request. It runs only when:
+#   1. a maintainer publishes a GitHub Release (tagging the commit that
+#      bumped src/scaluto/_version.py and CHANGELOG.md), or
+#   2. a maintainer manually runs this workflow via workflow_dispatch.
+# See CONTRIBUTING.md's "Versioning and releases" section.
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # for PyPI trusted publishing, if configured instead of a token
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tooling and the package
+        run: |
+          python -m pip install --upgrade pip
+          pip install build twine
+          pip install -e ".[dev]"
+
+      - name: Run the full check suite before publishing anything
+        run: |
+          ruff format --check src tests scripts examples
+          ruff check src tests scripts examples
+          mypy
+          pytest
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Check the built distributions
+        run: twine check dist/*
+
+      - name: Publish to PyPI
+        # Requires a PYPI_API_TOKEN repository secret, which does NOT exist
+        # yet as of this workflow being added — nothing will actually
+        # publish until a maintainer creates it (Settings > Secrets and
+        # variables > Actions) and, separately, triggers this workflow by
+        # publishing a GitHub Release or running it manually. That is
+        # deliberate: no merge, push, or tag push alone can ever publish a
+        # package.
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: twine upload dist/*
